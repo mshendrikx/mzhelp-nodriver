@@ -1,0 +1,8 @@
+.venv
+.env
+logs/
+*.sh
+temp*
+debug.py
+build.sh
+project/__pycache__

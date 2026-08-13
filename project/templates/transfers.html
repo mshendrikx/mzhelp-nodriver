@@ -1,0 +1,762 @@
+{% extends "base.html" %}
+
+{% block css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/transfers.css') }}">
+{% endblock %}
+{% block content %}
+<form method="get" action="{{ url_for('main.transfers') }}"
+    class="d-flex mb-3 sticky-top   bg-{{ current_user.theme }} p-2" role="search"
+    style="top: 0; z-index: 1020; border: 1px solid; border-radius: 5px; margin-bottom: 10px;">
+    <div class="mb-3">
+        <label for="active_bids">Active Bids Only: </label>
+        <input type="checkbox" name="active_bids" id="active_bids" {% if request.args.get('active_bids') %}checked{%
+            endif %}>&nbsp;&nbsp;&nbsp;
+        <label for="playerid">Player ID: </label>
+        <input type="number" name="playerid" id="playerid" min="0"
+            value="{{ request.args.get('playerid', '0') }}">&nbsp;&nbsp;&nbsp;
+        <label for="nationality">Nationality: </label>
+        <select name="nationality" id="nationality">
+            <option value="all_nationalities" {% if request.args.get('nationality')=='all_nationalities' %}selected{%
+                endif %}>All nationalities</option>
+            <option value="all_domestic" {% if request.args.get('nationality')=='all_domestic' %}selected{% endif %}>All
+                domestic players</option>
+            <option value="all_foreign" {% if request.args.get('nationality')=='all_foreign' %}selected{% endif %}>All
+                foreign players</option>
+            {% for country in countries %}
+            <option value="{{ country.id }}" {% if request.args.get('nationality')==country.id|string %}selected{% endif
+                %}>{{ country.name }}</option>
+            {% endfor %}
+        </select>&nbsp;&nbsp;&nbsp;
+        <label for="view">View: </label>
+        <select name="view" id="view">
+            <option value="all_transfers" {% if not request.args.get('view') or request.args.get('view')=='select'
+                %}selected{% endif %}>All Transfers</option>
+            {% for view_option in views %}
+            <option value="{{ view_option }}" {% if request.args.get('view')==view_option %}selected{% endif %}>{{
+                view_option }}</option>
+            {% endfor %}
+        </select>&nbsp;&nbsp;&nbsp;
+        <label for="max_price">Max Price: </label>
+        <input type="number" name="max_price" id="max_price" min="0"
+            value="{{ request.args.get('max_price', '0') }}">&nbsp;&nbsp;&nbsp;
+        <label for="min_balls">Min Balls: </label>
+        <input type="number" name="min_balls" id="min_balls" min="0"
+            value="{{ request.args.get('min_balls', '0') }}">&nbsp;&nbsp;&nbsp;
+        <button type="submit" class="btn btn-primary">Search</button>
+        <button type="button" onclick="resetForm()" class="btn btn-secondary ms-2">Reset</button>
+    </div>
+</form>
+<div id="players_container" class="players_transfer_container" style="min-height: 560px;">
+    {% for transfer in transfers %}
+    <div id="thePlayers_{{ transfer[0].id }}" class="playerContainer"
+        style="border: 1px solid; border-radius: 5px; margin-bottom: 10px;">
+        <div class="mainContent" style="padding: 5px">
+            <h6 class="subheader clearfix">
+                <div title="{{ transfer[1].name }}" class="floatLeft">
+                    <img src="data:image/gif;base64,{{ transfer[3].shield }}" alt="" title="{{ transfer[3].name }}" width="15" height="15" 
+                        style="vertical-align: middle">&nbsp;&nbsp;&nbsp;
+                    <a href="https://www.managerzone.com/?p=transfer&sub=players&u={{ transfer[1].id }}"
+                        class="subheader nobr" target="_blank" rel="noopener noreferrer">
+                        <span class="player_name" style="text-align: center;">{{ transfer[1].name }}</span>
+                    </a>
+                </div>
+            </h6>
+            <div class="clearfix">
+                <div class="floatLeft" style="width: 300px">
+                    <table cellpadding="0" cellspacing="0" width="100%" border="0">
+                        <tbody>
+                            <tr>
+                                <td style="padding: 3px 3px 3px 3px;">
+                                    <table cellpadding="0" cellspacing="0" width="100%">
+                                        <tbody>
+                                            <tr>
+                                                <td>ID:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].id }}</strong></td>
+                                                {% if transfer[1].retiring == 1 %}
+                                                <td>|&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                                                <td style="background-color: red;"><strong>&nbsp;RETIRING&nbsp;</strong></td>
+                                                {% endif %}
+                                            </tr>
+                                            <tr>
+                                                <td>Age:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].age }}</strong></td>
+                                                <td>|&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                                                <td>Season:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].season }}</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>Weight:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].weight }} kg</strong></td>
+                                                <td>|&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                                                <td>Height:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].height }} cm</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>Foot:</td>
+                                                {% if transfer[1].foot == 0 %}
+                                                <td><strong>&nbsp;&nbsp;&nbsp;Left</strong></td>
+                                                {% elif transfer[1].foot == 1 %}
+                                                <td><strong>&nbsp;&nbsp;&nbsp;Right</strong></td>
+                                                {% else %}
+                                                <td><strong>&nbsp;&nbsp;&nbsp;Both</strong></td>
+                                                {% endif %}
+                                                <td>|&nbsp;&nbsp;&nbsp;&nbsp;</td>
+                                                <td title="All skills combined except Form and Experience">
+                                                    Total Balls:</td>
+                                                <td valign="top">
+                                                    <strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].totalskill }}</strong>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2">
+                                    <table class="player_skills player_skills_transfer">
+                                        <tbody>
+                                            <tr>
+                                                {% if transfer[1].speedscout == 0 %}
+                                                <td><span class="skill_name"><span>Speed</span></span></td>
+                                                {% elif transfer[1].speedscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Speed</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Speed</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: darkgoldenrod;">Speed</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Speed</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Speed</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].speed) %}
+                                                            {% if transfer[1].speedmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].speed }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].staminascout == 0 %}
+                                                <td><span class="skill_name"><span>Stamina</span></span></td>
+                                                {% elif transfer[1].staminascout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Stamina</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Stamina</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: darkgoldenrod;">Stamina</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Stamina</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Stamina</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].stamina) %}
+                                                            {% if transfer[1].staminamax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].stamina }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].intelligencescout == 0 %}
+                                                <td><span class="skill_name"><span>Play Intelligence</span></span></td>
+                                                {% elif transfer[1].intelligencescout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span style="color: fuchsia;">Play
+                                                            Intelligence</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Play
+                                                            Intelligence</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: darkgoldenrod;">Play
+                                                            Intelligence</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Play
+                                                            Intelligence</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: red;">Play
+                                                            Intelligence</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].intelligence) %}
+                                                            {% if transfer[1].intelligencemax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].intelligence }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].passingscout == 0 %}
+                                                <td><span class="skill_name"><span>Passing</span></span></td>
+                                                {% elif transfer[1].passingscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Passing</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Passing</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: darkgoldenrod;">Passing</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Passing</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Passing</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].passing) %}
+                                                            {% if transfer[1].passingmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].passing }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].shootingscout == 0 %}
+                                                <td><span class="skill_name"><span>Shooting</span></span></td>
+                                                {% elif transfer[1].shootingscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Shooting</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Shooting</span></span>
+                                                </td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: darkgoldenrod;">Shooting</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Shooting</span></span>
+                                                </td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Shooting</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].shooting) %}
+                                                            {% if transfer[1].shootingmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].shooting }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].headingscout == 0 %}
+                                                <td><span class="skill_name"><span>Heading</span></span></td>
+                                                {% elif transfer[1].headingscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Heading</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Heading</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: darkgoldenrod;">Heading</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Heading</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Heading</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].heading) %}
+                                                            {% if transfer[1].headingmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].heading }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].keepingscout == 0 %}
+                                                <td><span class="skill_name"><span>Keeping</span></span></td>
+                                                {% elif transfer[1].keepingscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Keeping</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Keeping</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: darkgoldenrod;">Keeping</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Keeping</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Keeping</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].keeping) %}
+                                                            {% if transfer[1].keepingmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].keeping }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].controlscout == 0 %}
+                                                <td><span class="skill_name"><span>Ball Control</span></span></td>
+                                                {% elif transfer[1].controlscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span style="color: fuchsia;">Ball
+                                                            Control</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Ball Control</span></span>
+                                                </td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: darkgoldenrod;">Ball
+                                                            Control</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Ball Control</span></span>
+                                                </td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: red;">Ball
+                                                            Control</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].control) %}
+                                                            {% if transfer[1].controlmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].control }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].tacklingscout == 0 %}
+                                                <td><span class="skill_name"><span>Tackling</span></span></td>
+                                                {% elif transfer[1].tacklingscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: fuchsia;">Tackling</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Tackling</span></span>
+                                                </td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(148, 107, 5);">Tackling</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Tackling</span></span>
+                                                </td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: red;">Tackling</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].tackling) %}
+                                                            {% if transfer[1].tacklingmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].tackling }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].aerialscout == 0 %}
+                                                <td><span class="skill_name"><span>Aerial Passing</span></span></td>
+                                                {% elif transfer[1].aerialscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span style="color: fuchsia;">Aerial
+                                                            Passing</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(34, 120, 201);">Aerial
+                                                            Passing</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: darkgoldenrod;">Aerial
+                                                            Passing</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span
+                                                            style="color: rgb(219, 176, 68);">Aerial
+                                                            Passing</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: red;">Aerial
+                                                            Passing</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].aerial) %}
+                                                            {% if transfer[1].aerialmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].aerial }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                {% if transfer[1].playsscout == 0 %}
+                                                <td><span class="skill_name"><span>Set Plays</span></span></td>
+                                                {% elif transfer[1].playsscout == 1 %}
+                                                {% if transfer[1].starhigh == 4 %}
+                                                <td><span class="skill_name"><span style="color: fuchsia;">Set
+                                                            Plays</span></span></td>
+                                                {% elif transfer[1].starhigh == 3 %}
+                                                <td><span class="skill_name"><span style="color: rgb(34, 120, 201);">Set
+                                                            Plays</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: darkgoldenrod;">Set
+                                                            Plays</span></span></td>
+                                                {% endif %}
+                                                {% else %}
+                                                {% if transfer[1].starlow == 2 %}
+                                                <td><span class="skill_name"><span style="color: rgb(219, 176, 68);">Set
+                                                            Plays</span></span></td>
+                                                {% else %}
+                                                <td><span class="skill_name"><span style="color: red;">Set
+                                                            Plays</span></span></td>
+                                                {% endif %}
+                                                {% endif %}
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].plays) %}
+                                                            {% if transfer[1].playsmax == 1 %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP////8AAMyZmf///yH5BAEAAAMALAAAAAAMAAoAAAIk3BQZYp0CAAptxvjMgojTEVwKpl0dCQrQJX3T+jpLNDXGlDUFADs=">
+                                                            {% else %}
+                                                            <img
+                                                                src="data:image/gif;base64,R0lGODlhDAAKAJEDAP///8zM/wAA/////yH5BAEAAAMALAAAAAAMAAoAAAIk3CIpYZ0BABJtxvjMgojTIVwKpl0dCQbQJX3T+jpLNDXGlDUFADs=">
+                                                            {% endif %}
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].plays }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                <td><span class="skill_name"><span>Experience</span></span>
+                                                </td>
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].experience) %}
+                                                            <img
+                                                                src="data:image/gif;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAAnUlEQVR4AXyQ0RmEMAiDoSvdzaQz6Ux3M2F+lIov+jWCSZpSh13Pb9tC7QMXJ/petSG+62oyWEQk6OFkJUTlXEPCJD7LcrJ69757BikiMl0++++7uXtWTkPDgwZyJNIARIlVi0cDuYGmQCJ9VfqO3MAYAIFERqHyXTw94NLG8aCL9O6eWj+NSzs736Cw6cmRZHZSJOQfcn8kT7N8dgAAAP//9H0lgwAAAAZJREFUAwD8K1YLNflIKgAAAABJRU5ErkJggg==">
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].experience }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                <td><span class="skill_name"><span>Form</span></span></td>
+                                                <td>
+                                                    <div id="container">
+                                                        <div class="skill" style="font-size:0;padding: 0 0 0 4px;">
+                                                            {% for i in range(transfer[1].form) %}
+                                                            <img
+                                                                src="data:image/gif;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAAnUlEQVR4AXyQ0RmEMAiDoSvdzaQz6Ux3M2F+lIov+jWCSZpSh13Pb9tC7QMXJ/petSG+62oyWEQk6OFkJUTlXEPCJD7LcrJ69757BikiMl0++++7uXtWTkPDgwZyJNIARIlVi0cDuYGmQCJ9VfqO3MAYAIFERqHyXTw94NLG8aCL9O6eWj+NSzs736Cw6cmRZHZSJOQfcn8kT7N8dgAAAP//9H0lgwAAAAZJREFUAwD8K1YLNflIKgAAAABJRU5ErkJggg==">
+                                                            {% endfor %}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="skillval">(<span>{{ transfer[1].form }}</span>)</td>
+                                            </tr>
+                                            <tr>
+                                                <div class="star_info">
+                                                    <td colspan="3" style="text-align: center">
+                                                        {% if transfer[1].starhigh > 0 %}
+                                                        <img
+                                                            src="static/images/star_high_{{ transfer[1].starhigh }}.png"><img
+                                                            src="static/images/star_low_{{ transfer[1].starlow }}.png"><img
+                                                            src="static/images/star_trainning_{{ transfer[1].startraining }}.png">
+                                                        {% endif %}
+                                                    </td>
+                                                </div>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 3px 3px 3px 3px;">
+                                    <table cellpadding="0" cellspacing="0" width="100%">
+                                        <tbody>
+                                            <tr>
+                                                <td>Value:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].value | format_money(current_user.currency) }}</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>Salary:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[1].salary | format_money(current_user.currency) }}</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>Actual Price:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[0].actualprice | format_money(current_user.currency) }}</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>Deadline:</td>
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[0].deadline | format_ts
+                                                        }}</strong></td>
+                                            </tr>
+                                            <tr>
+                                                <td>Max Bid:</td>
+                                                {% if transfer[2] == None or transfer[2].maxbid == 0 %}
+                                                <td><strong>&nbsp;&nbsp;&nbsp;0
+                                                        {{ current_user.currency }}</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button
+                                                        class="btn btn-sm btn-outline-success" data-bs-toggle="modal"
+                                                        data-bs-target="#updateBidModal{{ transfer[0].id }}">$</button>
+                                                </td>
+                                                {% else %}
+                                                <td><strong>&nbsp;&nbsp;&nbsp;{{ transfer[2].maxbid | format_money(current_user.currency) }}</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button
+                                                        class="btn btn-sm btn-outline-success" data-bs-toggle="modal"
+                                                        data-bs-target="#updateBidModal{{ transfer[0].id }}">$</button>&nbsp;&nbsp;
+                                                    <button class="btn btn-sm btn-outline-danger"
+                                                        onclick="clearBid({{ transfer[0].id }})">X</button>
+                                                </td>
+                                                {% endif %}
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Update Bid Modal -->
+{% for transfer in transfers %}
+<div class="modal fade" id="updateBidModal{{ transfer[0].id }}" tabindex="-1"
+    aria-labelledby="updateBidModalLabel{{ transfer[0].id }}" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="updateBidModalLabel{{ transfer[0].id }}">Update Max Bid for {{
+                    transfer[1].name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{{ url_for('main.update_bid') }}">
+                <div class="modal-body">
+                    <input type="hidden" name="transfer_id" value="{{ transfer[0].id }}">
+                    <!-- Preserve query parameters to maintain page state -->
+                    {% for key, value in request.args.items() %}
+                    <input type="hidden" name="query_{{ key }}" value="{{ value }}">
+                    {% endfor %}
+                    <div class="mb-3">
+                        <label for="max_bid{{ transfer[0].id }}" class="form-label">Max Bid (R$)</label>
+                        <input type="number" class="form-control" id="max_bid{{ transfer[0].id }}" name="max_bid"
+                            value="{% if transfer[2] and transfer[2].maxbid > 0 %}{{ transfer[2].maxbid }}{% else %}0{% endif %}"
+                            min="0" step="1" required>
+                        <div class="form-text">Enter the maximum amount you're willing to bid for this player.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Update Bid</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+    function clearBid(transferId) {
+        try {
+            if (confirm('Are you sure you want to delete your bid for this transfer?')) {
+                // Create a form to submit the delete bid request
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ url_for("main.clear_bid") }}';
+
+                // Add transfer_id
+                const transferInput = document.createElement('input');
+                if (transferInput) {
+                    transferInput.type = 'hidden';
+                    transferInput.name = 'transfer_id';
+                    transferInput.value = transferId;
+                    form.appendChild(transferInput);
+
+                    // Add query parameters to preserve page state
+                    const inputElement = document.createElement('input');
+                    {% for key, value in request.args.items() %}                    
+                    if (inputElement) {
+                        inputElement.type = 'hidden';
+                        inputElement.name = 'query_{{ key }}';
+                        inputElement.value = '{{ value }}';
+                        form.appendChild(inputElement);
+                    }
+                    {% endfor %}
+
+                    if (document.body) {
+                        document.body.appendChild(form);
+                        form.submit();
+                    }
+                }
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    function resetForm() {
+        try {
+            const activeBids = document.getElementById('active_bids');
+            const playerId = document.getElementById('playerid');
+            const nationality = document.getElementById('nationality');
+            const view = document.getElementById('view');
+            const maxPrice = document.getElementById('max_price');
+            const minBalls = document.getElementById('min_balls');
+
+            if (activeBids && playerId && nationality && view && maxPrice && minBalls) {
+                activeBids.checked = false;
+                playerId.value = '0';
+                nationality.value = 'all_nationalities';
+                view.value = 'all_transfers';
+                maxPrice.value = '0';
+                minBalls.value = '0';
+            }
+        } catch (error) {
+            console.error('Error in resetForm: ', error);
+        }
+    }
+</script>
+
+{% endblock %}
